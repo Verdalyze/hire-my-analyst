@@ -1,65 +1,126 @@
-# Hire My Analyst
+<h1 align="center">Hire My Analyst</h1>
 
-**Teach your AI assistant how your M&A firm prepares deal materials.**
+<p align="center">
+  <strong>Open-source tools for M&amp;A deal teams</strong><br>
+  Turn revisions in PowerPoint, Excel and Word into a house style guide your AI assistant can use.
+</p>
 
-A partner changes “Valuation summary” to a sentence about what the analysis shows. She adds a source and an as-of date, then removes a box that repeats the headline. Two weeks later she makes the same edits on another deal.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
+  <a href="#examples">Examples</a> &nbsp;·&nbsp;
+  <a href="#assistant-setup">Assistant setup</a> &nbsp;·&nbsp;
+  <a href="#client-files">Client files</a> &nbsp;·&nbsp;
+  <a href="docs/DESIGN.md">Architecture</a> &nbsp;·&nbsp;
+  <a href="LICENSE">Apache 2.0</a>
+</p>
 
-Hire My Analyst is an open-source toolkit that finds recurring changes like these in PowerPoint, Word and Excel histories. It shows the evidence behind each proposed convention. A reviewer decides whether to approve the draft. The team can then give its existing AI assistant a short, versioned guide for the next assignment.
+Hire My Analyst compares versions of deal materials, identifies recurring reviewer edits and shows the evidence for each proposed rule. Once a reviewer approves the guide, analysts can use it in their existing AI tools through a file export or a local [MCP server](#assistant-setup).
 
-The goal is to help small and mid-sized advisory firms produce better board materials, information memoranda and analysis with the software they already use. **The firm supplies the standards. The current deal supplies the facts.** A past book can show how the team presents a valuation range. It cannot establish which peers belong in this one.
+The experimental PowerPoint renderer builds editable exhibits from structured data. The examples below open at full size.
 
-**Project status**
+<p align="center">
+  <a href="docs/design/render-football-field.png"><img src="docs/design/render-football-field.png" width="49%" alt="Valuation ranges by method, with the offer price and unaffected share price marked on the chart"></a>
+  <a href="docs/design/render-precedents-pilot.png"><img src="docs/design/render-precedents-pilot.png" width="49%" alt="Selected precedent transactions, transaction multiples and the resulting implied share price range"></a>
+</p>
+<p align="center">
+  <a href="docs/design/render-football-field.png">Valuation ranges</a> &nbsp;·&nbsp;
+  <a href="docs/design/render-precedents-pilot.png">Precedent transactions</a> &nbsp;·&nbsp;
+  <a href="docs/design/slide-spec.md">PowerPoint specification</a>
+</p>
 
-You can run the review and export workflow locally today. Automated deck production is experimental. The repository was previously called Firm Memory, and this release still installs the `firm-memory` command.
+## Quickstart
 
-## Try it with a fictional firm
-
-Use Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). The demo creates its own temporary workspace. Once dependencies are installed, it runs locally without an AI account, API key or client files.
+Use [uv](https://docs.astral.sh/uv/) and Python 3.12 or later. The demo runs locally with fictional documents. It requires no API key or AI subscription.
 
 ```sh
 git clone https://github.com/Verdalyze/hire-my-analyst.git
 cd hire-my-analyst
-uv sync --locked
-uv run firm-memory demo
+uv run --locked firm-memory demo --out ../hma-demo
 ```
 
-The demo follows Kestrel Lane Advisory through **three fictional engagements, ten deliverables and 27 versions**. It finds 58 edits, 50 comments and replies, and five recurring conventions. Three appear below. Open the printed `review.html` path to inspect the evidence.
+The command retains the project’s former name, `firm-memory`.
 
-| What changed in the demo | Evidence | How the next analyst could use it |
+The demo reads **27 versions of 10 deliverables across three engagements**. It identifies 58 edits, 50 comments and replies, and five recurring conventions. Open the printed `review.html` path to inspect the evidence or read the approved guide in `../hma-demo/store/exports/1/standard.md`.
+
+Use a new or empty directory. Only the fictional demo approves its own draft.
+
+## Examples
+
+### From reviewer edits to house rules
+
+These are three changes from Project Falcon in the [sample firm](src/firm_memory/demo.py).
+
+| Document | First draft | Reviewed version |
 | --- | --- | --- |
-| A topic heading became a conclusion | 16 edits across 4 deliverables | State what the comparison supports. Qualify the conclusion when the evidence is mixed. |
-| A source or note appeared below an exhibit | 15 edits across 7 deliverables | Identify the source, period and units for the current figures. |
-| A summary box disappeared | 8 edits across 4 deliverables | Remove a redundant takeaway when the title already makes the point. |
+| PowerPoint board deck | Trading comparables | Listed peers are trading close to the top of our proposed range |
+| Word board memo | No source line | `Source: management accounts, company filings` |
+| Excel valuation model | `0.0` | `0.0"x"` displays a multiple as `8.5x` and keeps the cell numeric |
 
-These counts describe the included example. A different firm may prefer short topic headings. Only the demo approves its own draft.
+Across all three engagements, reviewers added a source or note to seven deliverables. A client calling the `rules` tool with `{"query":"source"}` gets this result from the approved demo.
 
-## How it works
+> Reviewers add a source or note line under the content (15 edits across 7 deliverables, 3 matters).
 
-1. **Read the work.** Group files by engagement and version. Compare slides, document sections and worksheets. Word tracked changes can preserve a reviewer’s edits even when only one copy survives. Excel number formats can change while the underlying value stays the same.
-2. **Find recurring decisions.** Group similar changes and count the deliverables and engagements behind them. The review page shows the proposed rules and examples. A reviewer can distinguish a house convention from an exception on a single deal.
-3. **Approve a version.** Check the wording, examples and redactions. Approval binds the export to the reviewed draft hash. A later draft stays separate until another approval.
-4. **Use the standard.** Give an assistant the approved instructions or let a compatible client request specific rules over the Model Context Protocol (MCP). This workflow requires no model training.
+### Applying the guide to a new deal
 
-## What an analyst receives
+Suppose a buyer list has 12 names in both March and April. Two firms withdrew and two joined. A chart of monthly totals would hide all four changes.
 
-| File | Purpose |
+Give an approved assistant the guide and the current process log.
+
+> Prepare one page for the board on changes in buyer interest. Reconcile the March and April lists by bidder. Show who joined, who withdrew and which parties submitted a bid. Cite the dated log entry for each change. Flag cases where the status is unclear.
+
+The page should reconcile **10 continuing bidders + 2 entrants = 12 active bidders** and identify both withdrawals. Only the process log can establish which buyers submitted bids.
+
+## Assistant setup
+
+Use the numbered export under `store/exports/` in the firm’s private workspace.
+
+| File | Use |
 | --- | --- |
-| `standard.md` | The approved guide, including the evidence counts and selected examples |
-| `exemplars.jsonl` | Before-and-after examples for tools that need structured data |
-| `SKILL.md` | A skill file for a compatible agent |
-| `instructions.md` | Concise instructions for an assistant such as ChatGPT, Claude, Gemini or Copilot |
+| `standard.md` | Read the complete approved guide, examples and evidence counts. |
+| `instructions.md` | Give an approved assistant such as ChatGPT, Claude, Gemini or Copilot the short version. |
+| `SKILL.md` | Load the instructions in an agent that supports skills. |
+| `exemplars.jsonl` | Retrieve individual before-and-after examples programmatically. |
 
-For example, give an approved assistant the current case materials and ask it to apply the guide.
+For a client that supports the Model Context Protocol (MCP), the local server communicates over standard input and output. The following command starts it with the fictional firm and waits for a client request.
 
-> Prepare the buyer outreach page for Monday’s board meeting. Reconcile last week’s bidders with this week’s list by name. Identify new entrants and withdrawals, even if the count stayed flat. Cite the process log for each change and flag anything we cannot verify.
+```sh
+uv run --locked firm-memory serve --firm "Kestrel Lane Advisory" --store ../hma-demo/store
+```
 
-Losing a strategic buyer matters even if a new bidder keeps the total unchanged. The outreach log establishes who left. The approved guide tells the assistant how the team presents that change.
+The server reads the latest verified approval on each call. It exposes `house_standard`, `rules` and `exemplars`. A connected client may store or forward the results.
 
-## Use your own files
+<details>
+<summary>Example MCP client configuration</summary>
 
-**Keep `--model none` in the command for local drafting.** In this release, omitting it when Claude Code is installed can send masked examples and comments to an external model before human review. Ingestion and the rules-only draft run locally. Provider use and SharePoint sync are separate choices.
+Replace both absolute paths. The client launches the process itself.
 
-Start with an authorized copy of a small set of completed engagements. Keep one top-level folder per engagement. Keep the input files, names list and store outside this checkout. The shell examples assume a separate store for one firm. Create `names.txt` with one client name or deal codename per line and include known aliases.
+```json
+{
+  "mcpServers": {
+    "hire-my-analyst": {
+      "command": "uv",
+      "args": [
+        "--directory", "/absolute/path/to/hire-my-analyst",
+        "run", "--locked", "firm-memory", "serve",
+        "--firm", "Kestrel Lane Advisory",
+        "--store", "/absolute/path/to/hma-demo/store"
+      ]
+    }
+  }
+}
+```
+
+</details>
+
+## Client files
+
+> [!IMPORTANT]
+> Keep the source files, store and review pages outside the repository. Use `--model none` for local drafting. In this release, omitting that option when Claude Code is installed can send masked examples and comments to an external model before approval. Automated redaction can miss identifiers.
+
+<details>
+<summary>Import a firm's files, review the draft and approve an export</summary>
+
+Start with authorized copies of completed engagements. Keep one subfolder per deal under `matters/` and a separate store per firm. In `names.txt`, list client names, deal codenames and known aliases, one per line.
 
 ```sh
 FIRM="Example Advisory"
@@ -70,7 +131,7 @@ uv run firm-memory standard draft --firm "$FIRM" --store "$STORE" \
   --names "$ROOT/names.txt" --model none
 ```
 
-An optional `--roles roles.json` on ingestion maps reviewer names to roles. Treat extracted text, comments, local review pages, mirrors and exports as confidential. Check examples for indirect identifiers as well as names. Automated redaction can miss both.
+The optional `--roles roles.json` argument to `ingest` maps reviewer names to roles. Check examples for contextual clues as well as names.
 
 Read the draft’s `review.html`. Once satisfied, replace `DRAFT_ID`, `HASH` and `REVIEWER` below with the reviewed folder’s ID, the printed hash and the reviewer’s name.
 
@@ -80,28 +141,9 @@ uv run firm-memory standard approve DRAFT_ID --hash HASH --by REVIEWER \
 uv run firm-memory standard list --firm "$FIRM" --store "$STORE"
 ```
 
-If the standard exceeds the instruction file’s length limit, supply the full reviewed guide separately. The numbered export lives under `$STORE/exports/`. Review the exact files before sharing them. With an approved MCP client, configure the following as a local standard-input/output server command. Use the full path to the checkout and concrete values for the firm and store in the client’s configuration.
+If the standard exceeds the instruction file’s length limit, supply the full reviewed guide separately. The numbered export lives under `$STORE/exports/`. Review the exact files before sharing them.
 
-```sh
-uv --directory /path/to/hire-my-analyst run firm-memory serve --firm "$FIRM" --store "$STORE"
-```
-
-With a client, try asking for rules that mention “source”. In the demo, that retrieves the rule behind 15 edits.
-
-The server reads the latest verified approval on each call. Its `house_standard`, `rules` and `exemplars` tools expose the approved material. The calling application can retain or forward what it receives. Use a client and provider your firm has approved for the material.
-
-## Building deal materials
-
-The project also tests how to turn deal evidence into board materials. These experiments draw on public filings and are separate from the private review workflow.
-
-| Experiment | What it does | What to check |
-| --- | --- | --- |
-| Five-page board book | `firm-memory deck` uses the financial analysis in a public proxy to draft transaction terms, valuation ranges, comparable companies, precedents and a discounted cash flow analysis. It prints the HTML pages to PDF. | Check every calculation and assumption against the filing. This command uses Claude and Chrome. |
-| Native PowerPoint | `firm-memory bench run --route native` asks a model for a structured [slide specification](docs/design/slide-spec.md). Code draws editable shapes, labels and tables. | Inspect the [valuation ranges](docs/design/render-football-field.png) and [tables](docs/design/render-tables.png). A valid number can still be attached to the wrong metric. |
-
-The direction is to extend this to operating analysis, buyer outreach and diligence. A revision should preserve the approved template. A first draft should choose an exhibit that answers the question, even when the firm has never produced that exact page. Both need an analyst to check the reasoning and the printed result.
-
-## Optional tools
+</details>
 
 <details>
 <summary>Sync a SharePoint history</summary>
@@ -118,10 +160,12 @@ The folder path is relative to the default library. Omit the `Shared Documents/`
 
 </details>
 
+## Development
+
 <details>
 <summary>Build a public reference library and run a comparison</summary>
 
-The research tools use bank presentations filed with the SEC and the corresponding proxy statements. Keep client material out of `corpus/`. Source documents retain their respective rights. Set `SEC_USER_AGENT` to an accurate contact before downloading. The model-backed steps use Claude Code and may consume paid usage.
+Keep public reference work separate from firm history. The research tools use bank presentations filed with the SEC and the corresponding proxy statements. Keep client material out of `corpus/`. Source documents retain their respective rights. Set `SEC_USER_AGENT` to an accurate contact before downloading. The model-backed steps use Claude Code and may consume paid usage.
 
 ```sh
 uv run firm-memory harvest --deals 5
@@ -144,7 +188,7 @@ uv run firm-memory report
 
 Pass `--library /path/to/library.json` to `serve` to enable the `visual_types` and `visual_type` tools. Public examples can suggest how to present a comparison. Firm approval and current deal evidence still govern the work.
 
-For a five-page PDF from one harvested deal, use a new output directory.
+For a five-page PDF from one harvested deal, use a new output directory. This route uses Claude and Chrome. The separate `bench run --route native` experiment produces editable PowerPoint. Verify figures, assumptions and labels against the filing in either case.
 
 ```sh
 uv run firm-memory deck ACCESSION --start "FIRST WORDS" --end "END MARKER" \
@@ -155,8 +199,6 @@ The [benchmark validity study](docs/research/2026-12-19-benchmark-validity.md) e
 
 </details>
 
-## Project guide
-
 [Architecture](docs/DESIGN.md) · [Terminology](GLOSSARY.md) · [Rule recovery](docs/research/2026-12-20-rule-recovery.md) · [Office file tests](docs/research/2026-12-20-office-robustness.md) · [Apache 2.0 license](LICENSE)
 
-To run the local test suite, use `uv run pytest -q`. Use fictional examples in bug reports. Keep client documents, private exports, credentials and deal names out of issues and pull requests.
+Run the test suite with `uv run --locked pytest -q`. For a bug report, include the command, Python version, expected result and a small fictional input. Keep private documents and exports out of issues and pull requests.
