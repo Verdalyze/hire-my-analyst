@@ -1,116 +1,162 @@
-# Firm Memory
+# Hire My Analyst
 
-Open-source tool for M&A consulting firms. It learns a firm's standard and taste from its past deliverables (Word, Excel, PowerPoint), including their version history and review comments, and makes that standard available inside the AI tools the team already uses (Claude, ChatGPT, Copilot, or a self-hosted open model).
+**Teach your AI assistant how your M&A firm prepares deal materials.**
 
-Built to run inside the firm's own environment: client deliverables never leave it.
+A partner changes “Valuation summary” to a sentence about what the analysis shows. She adds a source and an as-of date, then removes a box that repeats the headline. Two weeks later she makes the same edits on another deal.
 
-Status: design stage. See [docs/DESIGN.md](docs/DESIGN.md) and [GLOSSARY.md](GLOSSARY.md).
+Hire My Analyst is an open-source toolkit that finds recurring changes like these in PowerPoint, Word and Excel histories. It shows the evidence behind each proposed convention. A reviewer decides whether to approve the draft. The team can then give its existing AI assistant a short, versioned guide for the next assignment.
 
-## Try it in a minute
+The goal is to help small and mid-sized advisory firms produce better board materials, information memoranda and analysis with the software they already use. **The firm supplies the standards. The current deal supplies the facts.** A past book can show how the team presents a valuation range. It cannot establish which peers belong in this one.
 
-```bash
-uv run firm-memory demo                  # or: --out PATH (a new or empty folder outside this repo)
+**Project status**
+
+You can run the review and export workflow locally today. Automated deck production is experimental. The repository was previously called Firm Memory, and this release still installs the `firm-memory` command.
+
+## Try it with a fictional firm
+
+Use Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). The demo creates its own temporary workspace. Once dependencies are installed, it runs locally without an AI account, API key or client files.
+
+```sh
+git clone https://github.com/Verdalyze/hire-my-analyst.git
+cd hire-my-analyst
+uv sync --locked
+uv run firm-memory demo
 ```
 
-It writes a fictional boutique's history into a new temp folder: 3 matters, 10 deliverables and 27 versions, made of board decks (PowerPoint), board memos whose partner edits are tracked changes (Word) and valuation models (Excel), with partner comments and associate replies. It then runs steps 4–5 on those decks in a store in that same folder: ingest, draft the standard (rules only, no model), approve, export. It prints the learned rules and the paths of `review.html`, `SKILL.md` and `instructions.md`. No model calls, no network, and nothing is written to `~/.firm-memory`. Every name in the demo is invented.
+The demo follows Kestrel Lane Advisory through **three fictional engagements, ten deliverables and 27 versions**. It finds 58 edits, 50 comments and replies, and five recurring conventions. Three appear below. Open the printed `review.html` path to inspect the evidence.
 
-## Step 1: build the public corpus
+| What changed in the demo | Evidence | How the next analyst could use it |
+| --- | --- | --- |
+| A topic heading became a conclusion | 16 edits across 4 deliverables | State what the comparison supports. Qualify the conclusion when the evidence is mixed. |
+| A source or note appeared below an exhibit | 15 edits across 7 deliverables | Identify the source, period and units for the current figures. |
+| A summary box disappeared | 8 edits across 4 deliverables | Remove a redundant takeaway when the title already makes the point. |
 
-Board books that banks filed with the SEC (Schedule 13E-3, exhibit (c)) are the public benchmark corpus. Everything is saved under `corpus/`, which git ignores; the decks remain the banks' copyright.
+These counts describe the included example. A different firm may prefer short topic headings. Only the demo approves its own draft.
 
-```bash
-uv run firm-memory harvest --deals 5   # newest 5 deals with board books; omit --deals for all of 2025-26
-uv run firm-memory read --deals 1      # each slide becomes JSON next to its image
+## How it works
+
+1. **Read the work.** Group files by engagement and version. Compare slides, document sections and worksheets. Word tracked changes can preserve a reviewer’s edits even when only one copy survives. Excel number formats can change while the underlying value stays the same.
+2. **Find recurring decisions.** Group similar changes and count the deliverables and engagements behind them. The review page shows the proposed rules and examples. A reviewer can distinguish a house convention from an exception on a single deal.
+3. **Approve a version.** Check the wording, examples and redactions. Approval binds the export to the reviewed draft hash. A later draft stays separate until another approval.
+4. **Use the standard.** Give an assistant the approved instructions or let a compatible client request specific rules over the Model Context Protocol (MCP). This workflow requires no model training.
+
+## What an analyst receives
+
+| File | Purpose |
+| --- | --- |
+| `standard.md` | The approved guide, including the evidence counts and selected examples |
+| `exemplars.jsonl` | Before-and-after examples for tools that need structured data |
+| `SKILL.md` | A skill file for a compatible agent |
+| `instructions.md` | Concise instructions for an assistant such as ChatGPT, Claude, Gemini or Copilot |
+
+For example, give an approved assistant the current case materials and ask it to apply the guide.
+
+> Prepare the buyer outreach page for Monday’s board meeting. Reconcile last week’s bidders with this week’s list by name. Identify new entrants and withdrawals, even if the count stayed flat. Cite the process log for each change and flag anything we cannot verify.
+
+Losing a strategic buyer matters even if a new bidder keeps the total unchanged. The outreach log establishes who left. The approved guide tells the assistant how the team presents that change.
+
+## Use your own files
+
+**Keep `--model none` in the command for local drafting.** In this release, omitting it when Claude Code is installed can send masked examples and comments to an external model before human review. Ingestion and the rules-only draft run locally. Provider use and SharePoint sync are separate choices.
+
+Start with an authorized copy of a small set of completed engagements. Keep one top-level folder per engagement. Keep the input files, names list and store outside this checkout. The shell examples assume a separate store for one firm. Create `names.txt` with one client name or deal codename per line and include known aliases.
+
+```sh
+FIRM="Example Advisory"
+ROOT="$HOME/analyst-private"
+STORE="$ROOT/store"
+uv run firm-memory ingest "$ROOT/matters" --firm "$FIRM" --store "$STORE"
+uv run firm-memory standard draft --firm "$FIRM" --store "$STORE" \
+  --names "$ROOT/names.txt" --model none
 ```
 
-- `harvest` stays under the SEC's fair-access limit. It identifies itself as `firm-memory-research admin@example.com`; set `SEC_USER_AGENT` to use your own contact.
-- `read` runs `claude -p --model haiku` on each slide, using the Claude Code login already on the machine, so no API key is needed. Expect about $0.01 of usage per slide; one deal is often 100–300 slides.
-- Both commands skip work already done, so an interrupted run can simply be restarted.
+An optional `--roles roles.json` on ingestion maps reviewer names to roles. Treat extracted text, comments, local review pages, mirrors and exports as confidential. Check examples for indirect identifiers as well as names. Automated redaction can miss both.
 
-## Step 2: run the benchmark
+Read the draft’s `review.html`. Once satisfied, replace `DRAFT_ID`, `HASH` and `REVIEWER` below with the reviewed folder’s ID, the printed hash and the reviewer’s name.
 
-AI-made slides are scored against the real slides the banks filed. Tasks, rubrics, runs and judgements all stay in the git-ignored `corpus/`.
-
-```bash
-uv run firm-memory proxy --deals 5                      # download each deal's proxy statement (the facts)
-uv run firm-memory task new --slide corpus/edgar/<accession>/<slide>.json --start "<section start>" --end "<section end>"
-uv run firm-memory task approve <task-id>               # content scores only count for approved tasks
-uv run firm-memory bench run --model opus --pack my-pack.md --limit 5   # --pack and --limit are optional
-uv run firm-memory bench judge <run>                    # automatic judge (default sonnet; --judge to change)
-uv run firm-memory judge                                # blind human judging page for the newest run (--run, --port 8765)
-uv run firm-memory report                               # scores per model and judge agreement
+```sh
+uv run firm-memory standard approve DRAFT_ID --hash HASH --by REVIEWER \
+  --firm "$FIRM" --store "$STORE" --names "$ROOT/names.txt"
+uv run firm-memory standard list --firm "$FIRM" --store "$STORE"
 ```
 
-- Review each new task's facts and rubric before `task approve`.
-- Every `claude` call is locked down to the Read tool only; the generating model never sees the real slide.
+If the standard exceeds the instruction file’s length limit, supply the full reviewed guide separately. The numbered export lives under `$STORE/exports/`. Review the exact files before sharing them. With an approved MCP client, configure the following as a local standard-input/output server command. Use the full path to the checkout and concrete values for the firm and store in the client’s configuration.
 
-### What the benchmark has shown so far
-The judges are tested before they are trusted. Hypotheses are pre-registered, and results are only appended: see `docs/research/2026-12-19-benchmark-validity.md` and `docs/research/2026-12-19-related-work.md`. Every number there can be rerun with `firm-memory bench compare` and `firm-memory bench perturb`.
+```sh
+uv --directory /path/to/hire-my-analyst run firm-memory serve --firm "$FIRM" --store "$STORE"
+```
 
-- The pair judge catches wrong figures, but only because it sees the real slide: corrupted slides lost on every task. Do not use it as a standalone fact-checker.
-- Run-to-run noise is about as large as the first pack effect we saw, so any claim needs at least 24 tasks and several runs per condition.
-- The content rubric written from proxy text rewards coverage: real banker slides meet only about 62% of it. Content is therefore also reported "calibrated", scored only on the items the real slide meets.
-- A house-style pack with a word ceiling lowered the judged AI look on the original 8 deals (−0.146) and again on 12 held-out deals it never saw (−0.156). Every interval excludes 0, and flaws per word did not rise. On the held-out deals content did not fall. On the original deals, the content guard missed by 0.001. The pre-registered rule needed both sets to pass, so the claim stays **not confirmed** under that rule. The human rating is the remaining test.
-- 10 of the 30 tasks come from one deal. Intervals that resample deals rather than tasks (`bench compare --by-deal`) are wider and are reported next to the pre-registered ones.
-- Not done yet: agreement with human raters.
+With a client, try asking for rules that mention “source”. In the demo, that retrieves the rule behind 15 edits.
 
-## Step 3: build the benchmark pack
-Learn a cross-bank house standard from the read slides, leaving out every benchmark deal's company:
+The server reads the latest verified approval on each call. Its `house_standard`, `rules` and `exemplars` tools expose the approved material. The calling application can retain or forward what it receives. Use a client and provider your firm has approved for the material.
 
-    uv run firm-memory pack build --name v1 [--model opus]
+## Building deal materials
 
-It writes `corpus/packs/v1.md` (the pack) and `v1.json` (provenance), and removes any line that names a bank. Use it with `bench run --pack corpus/packs/v1.md`.
+The project also tests how to turn deal evidence into board materials. These experiments draw on public filings and are separate from the private review workflow.
 
-## A 5-slide deck for one deal (uses Claude)
-`firm-memory deck <accession> --start "<first words of the financial-analysis section>" --end "<first words after it>" --pack <pack.md> --out <new folder>` writes a transaction overview, valuation summary, comparables, precedents and DCF slide from a harvested deal's proxy, under a fictional brand. Slide 1 is the template for the rest. It prints the seconds per slide and writes `deck.pdf`. Figures the model derives (sensitivity grids, implied equity values) are labelled in footnotes but not verified: check them before use.
+| Experiment | What it does | What to check |
+| --- | --- | --- |
+| Five-page board book | `firm-memory deck` uses the financial analysis in a public proxy to draft transaction terms, valuation ranges, comparable companies, precedents and a discounted cash flow analysis. It prints the HTML pages to PDF. | Check every calculation and assumption against the filing. This command uses Claude and Chrome. |
+| Native PowerPoint | `firm-memory bench run --route native` asks a model for a structured [slide specification](docs/design/slide-spec.md). Code draws editable shapes, labels and tables. | Inspect the [valuation ranges](docs/design/render-football-field.png) and [tables](docs/design/render-tables.png). A valid number can still be attached to the wrong metric. |
 
-## Step 4: learn from your firm's deliverables (local only)
-Point it at a folder of your firm's PowerPoint, Word and Excel deliverables:
+The direction is to extend this to operating analysis, buyer outreach and diligence. A revision should preserve the approved template. A first draft should choose an exhibit that answers the question, even when the firm has never produced that exact page. Both need an analyst to check the reasoning and the printed result.
 
-    uv run firm-memory ingest FOLDER --firm NAME [--roles roles.json] [--store DIR]
+## Optional tools
 
-- Ingestion runs entirely on this machine: no network, no subprocess, no model call.
-- Each first-level subfolder is one matter. Versions of a deliverable are grouped, diffed and graded.
-- PowerPoint is read slide by slide, Word section by section (each heading starts one) and Excel sheet by sheet. Word tracked changes count as the reviewer's own edits, even with a single saved version; Excel number-format changes (8.5 to 8.5x) count as edits. Formulas are never evaluated. Comment threads and resolved status are kept in all three formats; the reviewers' account emails stored in Word and Excel files are never read.
-- A pattern becomes a rule only if it recurs across at least a quarter of the deliverables that could show it (minimum 2) and in a consistent direction. This was tested on 560 generated firm histories: see `docs/research/2026-12-20-rule-recovery.md`.
-- Data is stored in `~/.firm-memory/NAME/` (or `--store`), never in this repo; a store inside the repo is refused.
-- The store holds `deliverables.jsonl`, `edits.jsonl`, `comments.jsonl`, `errors.jsonl` and `summary.json`. These files contain firm content: keep them private.
-- `roles.json` maps a person's name to a role (partner, md, director, vp, associate, analyst).
-- The printed summary shows counts and generalised patterns only, never slide text.
+<details>
+<summary>Sync a SharePoint history</summary>
 
-## Step 5: draft, approve and export the house standard
-Turn the store into an anonymised standard that you review before anything leaves the machine:
+The read-only Microsoft Graph connector copies available Office versions, authors and dates from a site's default document library into the local store. It requires a single-tenant public client registration, delegated `Files.Read.All` and `Sites.Read.All` permissions, and a sign-in. Follow your firm’s approval process before granting access.
 
-    uv run firm-memory standard draft --firm NAME --names names.txt [--allow allow.txt] [--model sonnet|none]
-    uv run firm-memory standard approve --firm NAME DRAFT_ID --hash HASH --by YOU --names names.txt
-    uv run firm-memory standard list --firm NAME
+```sh
+uv run firm-memory graph sync --firm "$FIRM" --store "$STORE" \
+  --tenant TENANT_ID --client-id APP_CLIENT_ID \
+  --site "HOST.sharepoint.com:/sites/SITE" --folder "Path/To/Matters" --ingest
+```
 
-- `names.txt` lists client names and codenames, one per line; `allow.txt` lists capitalised words that are safe to keep. The names file must list every client name and codename, in any case: a lowercase codename that is not listed cannot be detected.
-- `draft` writes `drafts/<id>/` in the store: `standard.md`, `exemplars.jsonl`, `redactions.jsonl`, `uncertain.jsonl` (placeholders and salted hashes, never originals) and `review.html`. It prints the review path and the draft hash.
-- `--model sonnet` (default when `claude` is on PATH) needs `--names` and sends the model anonymised material only; a reply containing a listed name is refused, and the reply is anonymised before use.
-- `approve` refuses if the draft changed since the hash was printed, or if the leak check hits any exported file. It refuses a draft folder holding any symlink or unexpected file. It writes `exports/<n>/` with `standard.md`, `exemplars.jsonl`, `SKILL.md` (Claude skill) and `instructions.md` (8,000-character text for ChatGPT or Copilot), and logs to `exports.jsonl`. If the standard is longer than 8,000 characters, `approve` says so: paste `instructions.md` as the agent's instructions and upload `standard.md` as a knowledge file.
+The folder path is relative to the default library. Omit the `Shared Documents/` prefix. Sync can remove local mirror copies of versions that disappear upstream. Maintain backups separately.
 
-## Step 6: serve the standard to your AI tools
-Run a local MCP server (stdio only, no network listener) that serves the latest approved export, never drafts or the raw store:
+</details>
 
-    uv run firm-memory library build --root corpus --pack corpus/packs/NAME.md --out library.json   # optional visual library
-    claude mcp add firm-memory -- uv --directory /path/to/firm-memory run firm-memory serve --firm NAME --library /path/to/library.json
+<details>
+<summary>Build a public reference library and run a comparison</summary>
 
-Claude Desktop (`claude_desktop_config.json`; `"command"` may need the full path to uv, the output of `which uv`):
+The research tools use bank presentations filed with the SEC and the corresponding proxy statements. Keep client material out of `corpus/`. Source documents retain their respective rights. Set `SEC_USER_AGENT` to an accurate contact before downloading. The model-backed steps use Claude Code and may consume paid usage.
 
-    {"mcpServers": {"firm-memory": {"command": "uv", "args": ["--directory", "/path/to/firm-memory", "run", "firm-memory", "serve", "--firm", "NAME", "--library", "/path/to/library.json"]}}}
+```sh
+uv run firm-memory harvest --deals 5
+uv run firm-memory proxy --deals 5
+uv run firm-memory read --deals 5
+```
 
-- Tools: `house_standard`, `rules`, `exemplars`, `visual_types`, `visual_type`. A new approval is served on the next call, with no restart. `--library` is optional; without it the visual tools say none is configured.
+For a comparison, select a slide and the boundaries of the corresponding proxy section. Review the facts and rubric before approval. The commands use placeholders for the slide JSON, text boundaries and identifiers. Create the tasks before building the pack so the builder can exclude the task companies. Include other companies in the input pool.
 
-## Step 7: sync from SharePoint (optional)
-Mirror every saved version of the PowerPoint, Word and Excel files in a SharePoint folder, then learn from them. The connector is read-only, and tokens live in memory only.
+```sh
+uv run firm-memory task new --slide SLIDE_JSON --start "FIRST WORDS" --end "END MARKER"
+uv run firm-memory task approve TASK_ID
+uv run firm-memory pack build --name v1
+uv run firm-memory library build --root corpus --pack corpus/packs/v1.md --out library.json
+uv run firm-memory bench run --model opus --pack corpus/packs/v1.md --limit 5
+uv run firm-memory bench judge RUN_ID
+uv run firm-memory judge
+uv run firm-memory report
+```
 
-1. In Microsoft Entra ID, register an app: single tenant, no client secret. Under Authentication, set "Allow public client flows" to Yes.
-2. Under API permissions add the delegated Microsoft Graph permissions `Files.Read.All` and `Sites.Read.All`. Grant admin consent if your tenant requires it.
-3. Run the command, open the URL it prints on stderr and enter the code:
+Pass `--library /path/to/library.json` to `serve` to enable the `visual_types` and `visual_type` tools. Public examples can suggest how to present a comparison. Firm approval and current deal evidence still govern the work.
 
-       uv run firm-memory graph sync --firm NAME --tenant TENANT_ID --client-id APP_CLIENT_ID --site HOST.sharepoint.com:/sites/SITE --folder "Path/To/Matters" [--store DIR] [--ingest]
+For a five-page PDF from one harvested deal, use a new output directory.
 
-- `--folder` is relative to the site's default document library (no `Shared Documents/` prefix); other libraries are not supported yet.
-- Each first-level subfolder is a matter; files directly in the folder go to matter `_root`. Files go to `<store>/graph/`; `<store>/graph-manifest.jsonl` holds SharePoint authors and dates, which `ingest` prefers over the file's own properties. A re-run downloads only new versions and removes local files whose versions are gone from SharePoint.
-- `--tenant` and `--client-id` may come from env `FIRM_MEMORY_TENANT` and `FIRM_MEMORY_CLIENT_ID`. The store defaults to `~/.firm-memory/NAME` and must be outside this repo. Output is counts only.
+```sh
+uv run firm-memory deck ACCESSION --start "FIRST WORDS" --end "END MARKER" \
+  --pack corpus/packs/v1.md --out NEW_FOLDER
+```
+
+The [benchmark validity study](docs/research/2026-12-19-benchmark-validity.md) explains why visual similarity, factual accuracy and human preference require separate evaluation. The [anonymisation study](docs/research/2026-12-20-anonymiser-recall.md) describes the limits of automated masking.
+
+</details>
+
+## Project guide
+
+[Architecture](docs/DESIGN.md) · [Terminology](GLOSSARY.md) · [Rule recovery](docs/research/2026-12-20-rule-recovery.md) · [Office file tests](docs/research/2026-12-20-office-robustness.md) · [Apache 2.0 license](LICENSE)
+
+To run the local test suite, use `uv run pytest -q`. Use fictional examples in bug reports. Keep client documents, private exports, credentials and deal names out of issues and pull requests.
